@@ -238,6 +238,8 @@ button,.btn,.chip{-webkit-user-select:none;user-select:none;touch-action:manipul
     <div id="kids"></div>
     <button type="button" class="add" id="addKid" data-k="addKid">+ 아이 추가</button>
 
+    <div id="cpBox" class="hidden"><p class="step">보호자 연락처</p>
+    <input type="tel" id="cpPhone" maxlength="13" aria-label="보호자 연락처" placeholder="010-0000-0000" inputmode="tel"></div>
     <p class="step" data-k="stepArea">사는 곳 (간단히)</p>
     <input type="text" id="area" maxlength="30" aria-label="사는 곳" data-ph="phArea" placeholder="예: 시티, 아양주공1단지, 신원">
     <p class="step" data-k="stepSchool">다니는 학교·유치원</p>
@@ -378,17 +380,21 @@ var $=function(id){return document.getElementById(id);};
 var prize="", won=false, startB=0;
 try{ var qs=new URLSearchParams(location.search); var q=qs.get("prize"); if(q){ prize=q.slice(0,20); won=true; MODE="won"; }
   if(!won&&qs.get("type")==="consult") MODE="consult";
+  var qc=qs.get("coupon"); if(!won&&qc){ prize=qc.slice(0,20); MODE="coupon"; }
   var qb=qs.get("b"); if(qb==="13"||qb==="1"||qb==="3") startB=1; }catch(e){}
 document.querySelectorAll("[data-k]").forEach(function(e){ TPL[e.dataset.k]=(e.textContent||"").trim(); });
 function tx(k){ var v=TX[k]; return (v!=null&&String(v).trim()!=="")?v:TPL[k]; }
 function fill(s){ var B=BRANCHES[branch]; return String(s).split("{관}").join(B.key).split("{도장}").join(B.name).split("{경품}").join(prize||"무료체험"); }
 if(won){ $("prize").textContent=prize; } else $("prize").classList.add("hidden");
-function titleKey(){ return MODE==="won"?"titleWon":MODE==="consult"?"titleConsult":"titleNormal"; }
+TPL.titleCoupon="{경품}\n사용 신청"; TPL.msgCoupon="[카카오 {경품} 사용, {관}]";
+function titleKey(){ return MODE==="won"?"titleWon":MODE==="consult"?"titleConsult":MODE==="coupon"?"titleCoupon":"titleNormal"; }
+if(MODE==="coupon"){ $("prize").textContent=prize; $("prize").classList.remove("hidden"); document.getElementById("cpBox").classList.remove("hidden"); }
 function applyTexts(){
   document.querySelectorAll("[data-k]").forEach(function(e){ if(editing&&e.isContentEditable) return; e.textContent=tx(e.dataset.k); });
   $("area").placeholder=tx("phArea"); $("school").placeholder=tx("phSchool");
   if(!editing){ $("heroH1").textContent=fill(tx(titleKey())); }
   document.title=fill(tx(titleKey())).replace(/\n/g," ")+" | 용인대 정도 태권도";
+  if(MODE==="coupon"){ var cb=document.querySelector('[data-k="consentBody"]'); if(cb&&cb.textContent.indexOf("보호자 연락처")<0) cb.textContent=cb.textContent.replace("수집 항목: ","수집 항목: 아이 이름, 보호자 연락처, "); }
 }
 var SHARE_URL="https://yujongho0714.github.io/event/info.html", HOME="https://yujongho0714.github.io/jungdo/";
 function copyText(t){
@@ -487,14 +493,17 @@ function message(){
   var c=CL().find(function(x){return x.n===state.cls;});
   var cls=c?(c.n+"부("+c.short+")"):"(수업 선택)";
   var kids=state.kids.filter(function(k){return k.g||k.age||(k.name||"").trim();}).map(function(k){return ((k.name||"").trim()?k.name.trim()+" ":"")+(k.g||"?")+" "+(k.age||"?");}).join("/");
-  var head=fill(tx(MODE==="won"?"msgWon":MODE==="consult"?"msgConsult":"msgNormal"));
+  var head=fill(tx(MODE==="won"?"msgWon":MODE==="consult"?"msgConsult":MODE==="coupon"?"msgCoupon":"msgNormal"));
   var ar=$("area").value.trim(), sc=$("school").value.trim();
-  return head+"\n"+day+" "+cls+" "+tx("msgEnd")+(kids?" ("+kids+")":"")+((ar||sc)?"\n사는 곳: "+(ar||"-")+" / 학교: "+(sc||"-"):"");
+  var cp=MODE==="coupon"?"\n연락처: "+($("cpPhone").value.trim()||"-"):"";
+  return head+cp+"\n"+day+" "+cls+" "+tx("msgEnd")+(kids?" ("+kids+")":"")+((ar||sc)?"\n사는 곳: "+(ar||"-")+" / 학교: "+(sc||"-"):"");
 }
 function problems(){
   if(state.when==="reserve"&&!state.date) return "방문 날짜를 골라 주세요";
   if(!state.cls) return "몇 부 수업에 오실지 골라 주세요";
   if(!state.kids.some(function(k){return k.g&&k.age;})) return "아이 성별과 나이를 골라 주세요";
+  if(MODE==="coupon"){ if(!state.kids.some(function(k){return (k.name||"").trim();})) return "체험권을 쓰려면 아이 이름을 적어 주세요";
+    if(cleanPhone($("cpPhone").value).length<10) return "보호자 연락처를 적어 주세요"; }
   for(var ki=0;ki<state.kids.length;ki++){ var kk=state.kids[ki]; if((kk.g||kk.age)&&!(kk.g&&kk.age)) return (ki+1)+"번째 아이의 성별과 나이를 모두 골라 주세요"; }
   if(!$("area").value.trim()) return "사는 곳을 간단히 적어 주세요";
   if(!$("school").value.trim()) return "다니는 학교나 유치원을 적어 주세요";
@@ -504,7 +513,7 @@ function problems(){
 function update(){ var m=message(); $("preview").textContent=m; $("sendBtn").href=smsHref(PHONE,m); $("kakaoBtn").href=KAKAO; $("err").classList.add("hidden"); }
 function cleanPhone(p){return String(p||"").replace(/[^0-9]/g,"");}
 ["agree","mkt"].forEach(function(id){ $(id).addEventListener("input",function(){ $("err").classList.add("hidden"); }); });
-["area","school"].forEach(function(id){ $(id).addEventListener("input",function(){ $("err").classList.add("hidden"); update(); }); });
+["area","school","cpPhone"].forEach(function(id){ $(id).addEventListener("input",function(){ $("err").classList.add("hidden"); update(); }); });
 var lastSaved="", busy=false;
 function record(){
   var c=CL().find(function(x){return x.n===state.cls;});
@@ -515,7 +524,7 @@ function record(){
     cls:state.cls+"부 ("+(c?c.t:"")+")",
     kids:state.kids.filter(function(k){return k.g&&k.age;}).map(function(k){return ((k.name||"").trim()?k.name.trim()+" ":"")+k.g+" "+k.age;}).join("/"),
     kidsList:state.kids.filter(function(k){return k.g&&k.age;}).map(function(k){return {name:(k.name||"").trim().slice(0,12),g:k.g,age:k.age};}),
-    phone:"",
+    phone:MODE==="coupon"?cleanPhone($("cpPhone").value).slice(0,11):"", coupon:MODE==="coupon"?prize:"",
     contact:state.contact,
     marketing:$("mkt").checked, consent:true, done:false,
     createdAt:{".sv":"timestamp"}
