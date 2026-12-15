@@ -380,7 +380,7 @@ var $=function(id){return document.getElementById(id);};
 var prize="", won=false, startB=0;
 try{ var qs=new URLSearchParams(location.search); var q=qs.get("prize"); if(q){ prize=q.slice(0,20); won=true; MODE="won"; }
   if(!won&&qs.get("type")==="consult") MODE="consult";
-  var qc=qs.get("coupon"); if(!won&&qc){ prize=qc.slice(0,20); MODE="coupon"; }
+  var qc=qs.get("coupon"); if(!won&&qc){ qc=qc.trim(); if(/^(3일|3day|trial3?)$/i.test(qc)) qc="3일 체험권"; prize=qc.slice(0,20); MODE="coupon"; }
   var qb=qs.get("b"); if(qb==="13"||qb==="1"||qb==="3") startB=1; }catch(e){}
 document.querySelectorAll("[data-k]").forEach(function(e){ TPL[e.dataset.k]=(e.textContent||"").trim(); });
 function tx(k){ var v=TX[k]; return (v!=null&&String(v).trim()!=="")?v:TPL[k]; }
